@@ -209,7 +209,9 @@ struct ContentView: View {
         switch client.preset {
         case .auto: return T("推荐。网络不好时自动多缓冲一点，声音不断。当前约 {0} 毫秒。",
                              "Recommended. Buffers more when Wi-Fi is shaky. Now about {0} ms.", Int(client.effectiveLatencyMs))
-        case .low: return T("声音最跟手，但网络不好时容易断断续续。", "Most responsive, but may stutter on weak Wi-Fi.")
+        case .game: return T("打游戏用。延迟压到最低，网络一抖声音会断一下。",
+                             "For games. Lowest delay, but sound may cut out briefly when Wi-Fi hiccups.")
+        case .low: return T("延迟短，但网络不好时容易断断续续。", "Short delay, but may stutter on weak Wi-Fi.")
         case .medium: return T("比较稳，看视频基本跟得上。", "Steady; fine for most videos.")
         case .high: return T("最稳，适合网络差的时候听歌、听课。", "Most stable; good for music or lectures on weak Wi-Fi.")
         }

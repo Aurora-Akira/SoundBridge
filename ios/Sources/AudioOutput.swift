@@ -47,6 +47,12 @@ final class AudioOutput {
 
     var hardwareRate: Double { AVAudioSession.sharedInstance().sampleRate }
 
+    /// 系统报告的「从 App 交出声音到真正出声」要多久（含输出设备和系统自己的缓冲），这一段 App 改不了
+    var outputLatencyMs: Int {
+        let s = AVAudioSession.sharedInstance()
+        return Int(((s.outputLatency + s.ioBufferDuration) * 1000).rounded())
+    }
+
     /// 新连接拿到格式头时调用：按新采样率整个重建播放
     func restart(sampleRate sr: Double) {
         guard shouldRun else { sampleRate = sr; return }
@@ -99,7 +105,7 @@ final class AudioOutput {
         let session = AVAudioSession.sharedInstance()
         do {
             try session.setCategory(.playback, mode: .default, options: [])
-            try? session.setPreferredIOBufferDuration(0.01)
+            try? session.setPreferredIOBufferDuration(0.005)
             try session.setActive(true)
         } catch {
             fail(T("音频启动失败：", "Audio session failed: ") + error.localizedDescription)

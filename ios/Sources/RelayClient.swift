@@ -24,11 +24,12 @@ enum Phase: Equatable {
 }
 
 enum LatencyPreset: String, CaseIterable, Identifiable {
-    case auto, low, medium, high
+    case auto, game, low, medium, high
     var id: String { rawValue }
     var title: String {
         switch self {
         case .auto: return T("自动", "Auto")
+        case .game: return T("游戏", "Game")
         case .low: return T("低", "Low")
         case .medium: return T("中", "Medium")
         case .high: return T("高", "High")
@@ -38,6 +39,7 @@ enum LatencyPreset: String, CaseIterable, Identifiable {
     var baseMs: Double {
         switch self {
         case .auto: return 60
+        case .game: return 30
         case .low: return 60
         case .medium: return 150
         case .high: return 300
@@ -544,8 +546,13 @@ final class RelayClient: ObservableObject {
     private func applyLatency() {
         let sr = output.sampleRate
         let target = effectiveLatencyMs
-        // 目标之上再留 max(目标, 300ms) 的余量，网络突发时少丢数据
-        ring.setTarget(frames: Int(target / 1000.0 * sr), headroom: Int(max(target, 300) / 1000.0 * sr))
+        // 目标之上再留一段余量，网络突发时少丢数据；积压下来的会稍微放快一点慢慢追回去。
+        // 游戏档余量只留 80ms、追得也更快：宁可偶尔断一下，也不让声音落后
+        let game = preset == .game
+        ring.setTarget(frames: Int(target / 1000.0 * sr),
+                       headroom: Int((game ? 80 : max(target, 300)) / 1000.0 * sr),
+                       window: Int(sr / 4),
+                       speedup: game ? 0.05 : 0.01)
     }
 
     /// 自动模式：有断续就把延迟加大一点；连续 20 秒稳定就慢慢降回去
@@ -615,6 +622,8 @@ final class RelayClient: ObservableObject {
                "Buffer: \(bufferMs) ms (target \(Int(effectiveLatencyMs)) ms) · underruns \(s.underruns) · drops \(s.drops)\n")
         d += T("输出：\(output.routeDescription)（\(Int(output.hardwareRate)) Hz）· 电脑发送 \(Int(output.sampleRate)) Hz",
                "Output: \(output.routeDescription) (\(Int(output.hardwareRate)) Hz) · stream \(Int(output.sampleRate)) Hz")
+        d += "\n" + T("系统报告的输出延迟：\(output.outputLatencyMs) ms（助听器 / 耳机这一段）",
+                      "Output latency reported by iOS: \(output.outputLatencyMs) ms (hearing aids / headphones)")
         if !status.isEmpty { d += "\n" + T("状态：", "Status: ") + status }
         if !output.lastError.isEmpty { d += "\n" + T("错误：", "Error: ") + output.lastError }
         diagnostics = d
